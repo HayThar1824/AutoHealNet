@@ -1,0 +1,75 @@
+policies:
+
+  # 1️⃣ Auto-recover ANY router interface that goes down
+  - id: interface_down_recover
+    when:
+      fault_type: INTERFACE_DOWN
+      target_role: router
+    then:
+      action: NO_SHUTDOWN
+      params: {}
+
+  # 2️⃣ Restart Python Web Server when HTTP check fails
+  - id: restart_python_web
+    when:
+      fault_type: SERVICE_DOWN
+      target_role: server
+      service_name: web
+    then:
+      action: RESTART_SERVICE
+      params:
+        service: web8000
+
+  # 3️⃣ Optional Link Demo
+  - id: link_failover_demo
+    when:
+      fault_type: LINK_DOWN
+      target_role: router
+    then:
+      action: LINK_FAILOVER
+      params:
+        commands:
+          - "terminal length 0"
+          - "show ip interface brief"
+          - "show ip route"
+
+  # 4️⃣ Restore DHCP if explicitly disabled (Cisco)
+  - id: dhcp_service_restore
+    when:
+      fault_type: DHCP_DISABLED
+      target_role: router
+    then:
+      action: CISCO_CONFIG_COMMANDS
+      params:
+        commands:
+          - "service dhcp"
+        save: true
+
+  # 5️⃣ Disk cleanup on Linux when / is >= 90%
+  - id: disk_cleanup_linux
+    when:
+      fault_type: DISK_FULL
+      target_role: server
+    then:
+      action: RUN_COMMANDS
+      params:
+        commands:
+          - "sudo journalctl --vacuum-time=3d"
+          - "sudo rm -rf /tmp/*"
+
+  # 6️⃣ Switch CPU High -> Alert Only (no autoheal)
+  - id: switch_cpu_high_alert_only
+    when:
+      fault_type: CPU_HIGH
+      target_role: switch
+    then:
+      action: ALERT_ONLY
+      params: {}
+
+  # 7️⃣ Default fallback (must stay LAST)
+  - id: escalation_default
+    when:
+      fault_type: ANY
+    then:
+      action: ESCALATE
+      params: {}
